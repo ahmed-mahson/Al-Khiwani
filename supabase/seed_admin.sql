@@ -2,15 +2,14 @@
 --  Al-Khiwani Office — seed the system administrator
 --  Run this AFTER applying every migration in this folder.
 --
---  The credentials are NOT stored in this repository. Set them
---  first in the same session, for example in the SQL editor:
+--  Default administrator password: 733841846 (can be overridden
+--  in the same session before running the script):
 --
---      select set_config('app.admin_username', 'admin', false);
 --      select set_config('app.admin_password', '<password>', false);
 --      select set_config('app.admin_phone',    '<phone>',    false);
 --
---  Then run this script. It is idempotent: re-running it just
---  resets the administrator password and profile fields.
+--  It is idempotent: re-running it just resets the password and
+--  the administrator profile fields.
 -- ============================================================
 
 do $$
@@ -18,13 +17,9 @@ declare
   v_id       uuid;
   v_email    text := 'admin@alkhiwani.app';
   v_username text := coalesce(current_setting('app.admin_username', true), 'admin');
-  v_password text := current_setting('app.admin_password', true);
-  v_phone    text := current_setting('app.admin_phone', true);
+  v_password text := coalesce(current_setting('app.admin_password', true), '733841846');
+  v_phone    text := coalesce(current_setting('app.admin_phone', true), '733841846');
 begin
-  if v_password is null or length(v_password) = 0 then
-    raise exception 'Set app.admin_password first: select set_config(''app.admin_password'', ''<password>'', false);';
-  end if;
-
   select id into v_id from auth.users where lower(email) = v_email;
 
   if v_id is null then
