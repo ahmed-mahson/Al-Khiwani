@@ -84,7 +84,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.CompositionLocalProvider
@@ -336,8 +338,8 @@ private fun SplashScreen() {
                 .graphicsLayer { this.alpha = alpha.value },
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(OFFICE_NAME, color = Cream, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center, maxLines = 1)
-            Text(OFFICE_NAME_EN, color = Silver, fontSize = 15.sp, textAlign = TextAlign.Center, maxLines = 1)
+            FitTitle(OFFICE_NAME, maxSize = 26.sp, color = Cream, modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp))
+            FitTitle(OFFICE_NAME_EN, maxSize = 15.sp, color = Silver, weight = FontWeight.Normal, modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp))
         }
         Image(
             painter = painterResource(R.drawable.logo),
@@ -416,20 +418,8 @@ private fun AuthScreen(client: SupabaseClient, onAuthenticated: (SupabaseSession
                 modifier = Modifier.size(104.dp)
             )
             Spacer(Modifier.height(10.dp))
-            Text(
-                OFFICE_NAME,
-                color = Cream,
-                fontSize = 21.sp,
-                fontWeight = FontWeight.ExtraBold,
-                textAlign = TextAlign.Center
-            )
-            Text(
-                OFFICE_NAME_EN,
-                color = Silver,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-                textAlign = TextAlign.Center
-            )
+            FitTitle(OFFICE_NAME, maxSize = 21.sp, color = Cream, modifier = Modifier.fillMaxWidth())
+            FitTitle(OFFICE_NAME_EN, maxSize = 13.sp, color = Silver, weight = FontWeight.SemiBold, modifier = Modifier.fillMaxWidth())
             Spacer(Modifier.height(26.dp))
             Text(
                 if (isSignUp) "إنشاء حساب جديد" else "تسجيل الدخول",
@@ -987,10 +977,41 @@ private fun BrandHeader(subtitle: String? = null) {
             if (subtitle != null) {
                 Text(subtitle, color = Muted, fontSize = 11.sp, textAlign = TextAlign.Start, maxLines = 1)
             }
-            Text(OFFICE_NAME, color = Cream, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Start, maxLines = 1)
-            Text(OFFICE_NAME_EN, color = Silver, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Start, maxLines = 1)
+            FitTitle(OFFICE_NAME, maxSize = 19.sp, color = Cream, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Start)
+            FitTitle(OFFICE_NAME_EN, maxSize = 13.sp, color = Silver, weight = FontWeight.SemiBold, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Start)
         }
     }
+}
+
+/**
+ * Office title that always stays on one line: it starts at [maxSize] and
+ * shrinks one sp at a time until the text fits the available width.
+ */
+@Composable
+private fun FitTitle(
+    text: String,
+    maxSize: TextUnit,
+    color: Color,
+    modifier: Modifier = Modifier,
+    weight: FontWeight = FontWeight.ExtraBold,
+    textAlign: TextAlign = TextAlign.Center,
+    minSize: TextUnit = 9.sp
+) {
+    var size by remember(text, maxSize) { mutableStateOf(maxSize) }
+    Text(
+        text = text,
+        color = color,
+        fontSize = size,
+        fontWeight = weight,
+        textAlign = textAlign,
+        maxLines = 1,
+        softWrap = false,
+        overflow = TextOverflow.Clip,
+        modifier = modifier,
+        onTextLayout = { layout ->
+            if (layout.hasVisualOverflow && size > minSize) size = (size.value - 1).sp
+        }
+    )
 }
 
 @Composable
@@ -1168,8 +1189,8 @@ private fun AboutScreen(onBack: () -> Unit) {
         Header("عن التطبيق", "مكتب المحامي.محمد الخيواني وشركاؤه", onBack)
         Card(colors = CardDefaults.cardColors(containerColor = SurfaceLight), shape = RoundedCornerShape(20.dp), border = BorderStroke(1.dp, Border)) {
             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(OFFICE_NAME, color = Silver, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Start)
-                Text(OFFICE_NAME_EN, color = Cream, fontSize = 13.sp, textAlign = TextAlign.Start)
+                FitTitle(OFFICE_NAME, maxSize = 18.sp, color = Silver, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Start)
+                FitTitle(OFFICE_NAME_EN, maxSize = 13.sp, color = Cream, weight = FontWeight.Normal, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Start)
                 Text("بوابة إدارة المكتب والمحاماة: القضايا، الموكلون، الجلسات والقرارات، المستندات والأرشيف، الاستشارات، والملف المالي.", color = Muted, fontSize = 12.sp, lineHeight = 20.sp, textAlign = TextAlign.Start)
                 HorizontalDivider(color = Border)
                 Text("تصميم وبرمجة المهندس/احمد حسين محسون", color = Cream, fontSize = 13.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Start)
