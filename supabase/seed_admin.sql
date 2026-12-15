@@ -1,0 +1,61 @@
+-- ============================================================
+--  Al-Khiwani Office — seed the system administrator
+--  user: admin · password: admin · phone: 733841846
+--  Run this AFTER applying every migration in this folder.
+--  It is idempotent: re-running it just resets the password.
+-- ============================================================
+
+do $$
+declare
+  v_id    uuid;
+  v_email text := 'admin@alkhiwani.app';
+begin
+  select id into v_id from auth.users where lower(email) = v_email;
+
+  if v_id is null then
+    v_id := gen_random_uuid();
+
+    insert into auth.users (
+      instance_id, id, aud, role, email, encrypted_password,
+      email_confirmed_at, created_at, updated_at,
+      raw_app_meta_data, raw_user_meta_data,
+      confirmation_token, email_change, email_change_token_new, recovery_token
+    ) values (
+      '00000000-0000-0000-0000-000000000000', v_id, 'authenticated', 'authenticated',
+      v_email, crypt('admin', gen_salt('bf')),
+      now(), now(), now(),
+      '{"provider":"email","providers":["email"]}'::jsonb,
+      '{"full_name":"المحامي/محمد الخيواني وشركاءه"}'::jsonb,
+      '', '', '', ''
+    );
+
+    insert into auth.identities (
+      id, user_id, provider_id, identity_data, provider,
+      last_sign_in_at, created_at, updated_at
+    ) values (
+      gen_random_uuid(), v_id, v_id::text,
+      jsonb_build_object('sub', v_id::text, 'email', v_email),
+      'email', now(), now(), now()
+    );
+  else
+    update auth.users
+       set encrypted_password = crypt('admin', gen_salt('bf')),
+           email_confirmed_at = coalesce(email_confirmed_at, now()),
+           updated_at = now()
+     where id = v_id;
+  end if;
+
+  update public.profiles
+     set full_name = 'المحامي/محمد الخيواني وشركاءه',
+         username  = 'admin',
+         phone     = '733841846',
+         role      = 'admin',
+         status    = 'approved',
+         permissions = '{
+           "admin": true, "cases": true, "clients": true, "documents": true,
+           "finance": true, "consultations": true, "archive": true,
+           "users": true, "settings": true, "edit": true, "delete": true
+         }'::jsonb,
+         updated_at = now()
+   where id = v_id;
+end $$;

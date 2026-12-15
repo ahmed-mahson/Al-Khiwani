@@ -1,0 +1,38 @@
+# ===== Secrets (never commit) =====
+.env
+.env.*
+*.local
+secrets.properties
+supabase/.temp/
+supabase/.branches/
+
+# ===== Android / Gradle =====
+android-app/.gradle/
+android-app/build/
+android-app/app/build/
+android-app/local.properties
+android-app/.idea/
+android-app/captures/
+android-app/.externalNativeBuild/
+android-app/.cxx/
+*.iml
+*.hprof
+
+# ===== Build outputs =====
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+dist/
+
+# ===== Signing =====
+*.jks
+*.keystore
+keystore.properties
+
+# ===== OS / editors =====
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
