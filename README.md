@@ -1,6 +1,6 @@
-# المحامي/محمد الخيواني وشركاءه
+# المحامي.محمد الخيواني وشركاؤه
 
-**Lawyer Mohammed Al-Khiwani**
+**Lawyer Mohammed Al-Khiwani & Partners**
 
 تطبيق أندرويد لإدارة مكتب المحاماة والبوابة الإلكترونية للموكلين، مبني بـ Kotlin + Jetpack Compose ومتصل بـ Supabase.
 
@@ -55,8 +55,8 @@ android-app\app\build\outputs\apk\debug\app-debug.apk
 
 ## الهوية
 
-- **اسم التطبيق:** المحامي/محمد الخيواني وشركاءه
-- **الاسم الإنجليزي:** Lawyer Mohammed Al-Khiwani
+- **اسم التطبيق:** المحامي.محمد الخيواني وشركاؤه
+- **الاسم الإنجليزي:** Lawyer Mohammed Al-Khiwani & Partners
 - **الثيم:** الفضي (Silver)
 - **معرّف التطبيق:** `com.alkhiwani.office`
 - **minSdk:** 24 · **targetSdk/compileSdk:** 34

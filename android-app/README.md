@@ -1,6 +1,6 @@
-# تطبيق المحامي/محمد الخيواني وشركاءه — Android
+# تطبيق المحامي.محمد الخيواني وشركاؤه — Android
 
-تطبيق أندرويد (Kotlin + Jetpack Compose) لإدارة مكتب المحامي/محمد الخيواني وشركاءه، متصل بـ Supabase Auth وPostgREST.
+تطبيق أندرويد (Kotlin + Jetpack Compose) لإدارة مكتب المحامي.محمد الخيواني وشركاؤه، متصل بـ Supabase Auth وPostgREST.
 
 ## المتطلبات
 
@@ -38,6 +38,6 @@ app\build\outputs\apk\debug\app-debug.apk
 ## الهوية
 
 - `applicationId`: `com.alkhiwani.office`
-- التطبيق: المحامي/محمد الخيواني وشركاءه
-- English: Lawyer Mohammed Al-Khiwani
+- التطبيق: المحامي.محمد الخيواني وشركاؤه
+- English: Lawyer Mohammed Al-Khiwani & Partners
 - الخط: Cairo من `res/font/` عبر `AppTypography`.

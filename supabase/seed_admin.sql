@@ -1,6 +1,6 @@
 -- ============================================================
 --  Al-Khiwani Office — seed the system administrator
---  user: admin · password: admin · phone: 733841846
+--  user: admin · password: 733841846 · phone: 733841846
 --  Run this AFTER applying every migration in this folder.
 --  It is idempotent: re-running it just resets the password.
 -- ============================================================
@@ -22,10 +22,10 @@ begin
       confirmation_token, email_change, email_change_token_new, recovery_token
     ) values (
       '00000000-0000-0000-0000-000000000000', v_id, 'authenticated', 'authenticated',
-      v_email, crypt('admin', gen_salt('bf')),
+      v_email, crypt('733841846', gen_salt('bf')),
       now(), now(), now(),
       '{"provider":"email","providers":["email"]}'::jsonb,
-      '{"full_name":"المحامي/محمد الخيواني وشركاءه"}'::jsonb,
+      '{"full_name":"المحامي.محمد الخيواني وشركاؤه"}'::jsonb,
       '', '', '', ''
     );
 
@@ -39,14 +39,14 @@ begin
     );
   else
     update auth.users
-       set encrypted_password = crypt('admin', gen_salt('bf')),
+       set encrypted_password = crypt('733841846', gen_salt('bf')),
            email_confirmed_at = coalesce(email_confirmed_at, now()),
            updated_at = now()
      where id = v_id;
   end if;
 
   update public.profiles
-     set full_name = 'المحامي/محمد الخيواني وشركاءه',
+     set full_name = 'المحامي.محمد الخيواني وشركاؤه',
          username  = 'admin',
          phone     = '733841846',
          role      = 'admin',

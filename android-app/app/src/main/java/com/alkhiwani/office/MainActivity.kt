@@ -127,8 +127,8 @@ private val Muted = Color(0xFF9C9DA4)
 private val WhatsAppGreen = Color(0xFF25D366)
 private val TelegramBlue = Color(0xFF2AABEE)
 
-private const val OFFICE_NAME = "المحامي/محمد الخيواني وشركاءه"
-private const val OFFICE_NAME_EN = "Lawyer Mohammed Al-Khiwani"
+private const val OFFICE_NAME = "المحامي.محمد الخيواني وشركاؤه"
+private const val OFFICE_NAME_EN = "Lawyer Mohammed Al-Khiwani & Partners"
 
 /** Windows an administrator can grant to an assistant account. */
 private val PERMISSION_OPTIONS = listOf(
@@ -1150,7 +1150,7 @@ private fun MoreScreen(
         if (canAccess("archive")) MenuCard("الأرشيف", "المستندات المؤرشفة والاستعادة", R.drawable.icon_archive) { onOpenSub("archive") }
         if (canAccess("users")) MenuCard("إدارة المستخدمين", "الحسابات والصلاحيات", R.drawable.icon_users, onOpenUsers)
         if (canAccess("settings")) MenuCard("الإعدادات", "الحساب والمزامنة مع Google Drive", R.drawable.icon_settings, onOpenSettings)
-        MenuCard("عن التطبيق", "مكتب المحامي/محمد الخيواني وشركاءه", "ⓘ") { onOpenSub("about") }
+        MenuCard("عن التطبيق", "مكتب المحامي.محمد الخيواني وشركاؤه", "ⓘ") { onOpenSub("about") }
         Spacer(Modifier.height(6.dp))
         OutlinedButton(
             onClick = onSignOut,
@@ -1165,7 +1165,7 @@ private fun MoreScreen(
 private fun AboutScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     PageColumn {
-        Header("عن التطبيق", "مكتب المحامي/محمد الخيواني وشركاءه", onBack)
+        Header("عن التطبيق", "مكتب المحامي.محمد الخيواني وشركاؤه", onBack)
         Card(colors = CardDefaults.cardColors(containerColor = SurfaceLight), shape = RoundedCornerShape(20.dp), border = BorderStroke(1.dp, Border)) {
             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(OFFICE_NAME, color = Silver, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Start)
@@ -2952,7 +2952,7 @@ private fun ColumnScope.FinanceContent(
         val paidAll = invoices.sumOf { it.paid }
         val remainingAll = (totalAll - paidAll).coerceAtLeast(0.0)
         return buildString {
-            appendLine("كشف مالي — مكتب المحامي/محمد الخيواني وشركاءه")
+            appendLine("كشف مالي — مكتب المحامي.محمد الخيواني وشركاؤه")
             focusClient?.let { appendLine("الموكل: ${it.fullName}") }
             appendLine("عدد الفواتير: ${invoices.size}")
             invoices.forEach { invoice ->
@@ -3843,7 +3843,7 @@ private fun AdminSettingsScreen(
                     SecondaryButton("نسخة عبر تطبيق Drive", modifier = Modifier.weight(1f)) {
                         scope.launch {
                             runCatching { repository.buildBackup() }
-                                .onSuccess { backupJson = it; createBackup.launch("نسخة احتياطية - مكتب المحامي/محمد الخيواني وشركاءه.json") }
+                                .onSuccess { backupJson = it; createBackup.launch("نسخة احتياطية - مكتب المحامي.محمد الخيواني وشركاؤه.json") }
                                 .onFailure { onMessage(friendlyError(it)) }
                         }
                     }
@@ -4250,7 +4250,7 @@ private suspend fun exportStatement(
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = "application/pdf"
             putExtra(Intent.EXTRA_STREAM, uri)
-            putExtra(Intent.EXTRA_SUBJECT, "كشف حساب مالي — مكتب المحامي/محمد الخيواني وشركاءه")
+            putExtra(Intent.EXTRA_SUBJECT, "كشف حساب مالي — مكتب المحامي.محمد الخيواني وشركاؤه")
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         context.startActivity(
@@ -4366,7 +4366,7 @@ private class StatementPdf(private val context: Context) {
     private fun closePage() {
         val current = page ?: return
         val footerY = pageHeight - margin - 18f
-        drawOn(current.canvas, "مكتب المحامي/محمد الخيواني وشركاءه · واتساب 734840710 · تليقرام 771421919", 8f, regular, mutedInk, TextLayout.Alignment.ALIGN_CENTER, footerY)
+        drawOn(current.canvas, "مكتب المحامي.محمد الخيواني وشركاؤه · واتساب 734840710 · تليقرام 771421919", 8f, regular, mutedInk, TextLayout.Alignment.ALIGN_CENTER, footerY)
         drawOn(current.canvas, "صفحة $pageNo", 7.5f, regular, mutedInk, TextLayout.Alignment.ALIGN_CENTER, footerY + 10f)
         document.finishPage(current)
         page = null
@@ -4570,7 +4570,7 @@ private fun normalizePhone(phone: String): String {
     return digits
 }
 
-private const val SMS_PREFIX = "مكتب المحامي/محمد الخيواني وشركاءه يشعركم"
+private const val SMS_PREFIX = "مكتب المحامي.محمد الخيواني وشركاؤه يشعركم"
 
 /** Opens the phone's SMS app with the recipient and the message already filled in. */
 private fun openSmsComposer(context: Context, phone: String, message: String): Boolean {
@@ -4656,7 +4656,7 @@ private fun shareBackup(context: Context, json: String, email: String) {
     val intent = Intent(Intent.ACTION_SEND).apply {
         type = "application/json"
         putExtra(Intent.EXTRA_STREAM, uri)
-        putExtra(Intent.EXTRA_SUBJECT, "نسخة احتياطية — مكتب المحامي/محمد الخيواني وشركاءه")
+        putExtra(Intent.EXTRA_SUBJECT, "نسخة احتياطية — مكتب المحامي.محمد الخيواني وشركاؤه")
         if (email.isNotBlank()) putExtra(Intent.EXTRA_EMAIL, arrayOf(email))
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
@@ -4919,7 +4919,7 @@ private object DriveVault {
                 val stamp = SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date())
                 save(
                     context,
-                    "نسخة احتياطية - مكتب المحامي/محمد الخيواني وشركاءه - $stamp.json",
+                    "نسخة احتياطية - مكتب المحامي.محمد الخيواني وشركاؤه - $stamp.json",
                     "application/json",
                     json.toByteArray(Charsets.UTF_8)
                 )

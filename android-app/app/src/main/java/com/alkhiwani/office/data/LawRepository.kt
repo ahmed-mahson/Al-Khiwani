@@ -641,7 +641,7 @@ class LawRepository(private val client: SupabaseClient, context: Context? = null
             .apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }
             .format(java.util.Date())
         root.put("exported_at", stamp)
-        root.put("office", "مكتب المحامي/محمد الخيواني وشركاءه")
+        root.put("office", "مكتب المحامي.محمد الخيواني وشركاؤه")
         root.put("profile", data.profile?.let(::profileJson) ?: JSONObject.NULL)
         root.put("clients", JSONArray(data.clients.map(::profileJson)))
         root.put("cases", JSONArray(data.cases.map(::caseJson)))
