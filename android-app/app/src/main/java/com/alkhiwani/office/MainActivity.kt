@@ -1830,7 +1830,7 @@ private fun CaseDetailScreen(
             EmptyState("لا توجد جلسات لهذه القضية.")
         } else {
             hearings.forEach { hearing ->
-                HearingCard(hearing, isAdmin) { if (isAdmin && data.can("edit")) editHearing = hearing }
+                HearingCard(hearing, isAdmin, case = case) { if (isAdmin && data.can("edit")) editHearing = hearing }
             }
         }
 
@@ -2286,7 +2286,7 @@ private fun SessionsScreen(data: PortalData, isAdmin: Boolean) {
         Header("الجلسات والقرارات", "جلسات قضاياك وقراراتها")
         val hearings = data.hearings.sortedBy { it.scheduledAt }
         if (hearings.isEmpty()) EmptyState("لا توجد جلسات بعد.")
-        hearings.forEach { HearingCard(it, isAdmin) {} }
+        hearings.forEach { HearingCard(it, isAdmin, case = data.cases.firstOrNull { c -> c.id == it.caseId }) {} }
     }
 }
 
@@ -2563,7 +2563,7 @@ private fun CalendarScreen(
 
         if (!loading && data.hearings.isEmpty()) EmptyState("لا توجد جلسات مضافة بعد.")
         data.hearings.forEach { hearing ->
-            HearingCard(hearing, true) { decisionFor = hearing }
+            HearingCard(hearing, true, case = data.cases.firstOrNull { c -> c.id == hearing.caseId }) { decisionFor = hearing }
         }
     }
 
@@ -2673,7 +2673,7 @@ private fun HearingEditDialog(
 }
 
 @Composable
-private fun HearingCard(hearing: HearingRecord, isAdmin: Boolean, onClick: () -> Unit) {
+private fun HearingCard(hearing: HearingRecord, isAdmin: Boolean, case: CaseRecord? = null, onClick: () -> Unit) {
     val (day, month, time) = splitDate(hearing.scheduledAt)
     Card(
         modifier = Modifier.fillMaxWidth().clickable(enabled = isAdmin, onClick = onClick),
@@ -2687,8 +2687,14 @@ private fun HearingCard(hearing: HearingRecord, isAdmin: Boolean, onClick: () ->
             }
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.Start) {
-                Text(hearing.caseTitle ?: hearing.purpose ?: "جلسة", color = Cream, fontSize = 13.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Start)
-                Text("${hearing.courtroom ?: "—"} · $time · ${statusLabel(hearing.status)}", color = Muted, fontSize = 10.sp, textAlign = TextAlign.Start)
+                Text(hearing.caseTitle ?: case?.title ?: hearing.purpose ?: "جلسة", color = Cream, fontSize = 13.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Start)
+                val caseLine = listOfNotNull(
+                    case?.caseNumber?.takeIf { it.isNotBlank() }?.let { "القضية: $it" },
+                    case?.court?.takeIf { it.isNotBlank() }?.let { "المحكمة: $it" }
+                ).joinToString(" · ")
+                if (caseLine.isNotBlank()) Text(caseLine, color = Muted, fontSize = 10.sp, textAlign = TextAlign.Start)
+                Text("القاعة: ${hearing.courtroom ?: "—"} · $time · ${statusLabel(hearing.status)}", color = Muted, fontSize = 10.sp, textAlign = TextAlign.Start)
+                if (!hearing.judge.isNullOrBlank()) Text("القاضي: ${hearing.judge}", color = Color(0xFFD9DCE1), fontSize = 10.sp, textAlign = TextAlign.Start)
                 if (!hearing.outcome.isNullOrBlank()) Text("القرار: ${hearing.outcome}", color = Mint, fontSize = 10.sp, textAlign = TextAlign.Start)
                 if (!hearing.nextSteps.isNullOrBlank()) Text("التالي: ${hearing.nextSteps}", color = Color(0xFFAAB0B9), fontSize = 10.sp, textAlign = TextAlign.Start)
             }
@@ -3504,13 +3510,19 @@ private fun AdminUsersScreen(repository: LawRepository, onBack: () -> Unit) {
                     AppField(newPhone, { newPhone = it }, "رقم الجوال", KeyboardType.Phone)
                     AppField(newPassword, { newPassword = it }, "كلمة المرور", KeyboardType.Password)
                     StatusChips(listOf("assistant" to "مساعد", "lawyer" to "محامٍ"), newRole) { newRole = it }
+                    Text(
+                        "اسم المستخدم 3 أحرف على الأقل، ورقم الجوال 7 أرقام على الأقل، وكلمة المرور 6 أحرف على الأقل.",
+                        color = Muted, fontSize = 9.sp, textAlign = TextAlign.Start, modifier = Modifier.fillMaxWidth()
+                    )
                     PrimaryButton(if (busyId == "create") "جارٍ الإنشاء..." else "إنشاء الحساب", enabled = busyId == null && newUsername.trim().length >= 3 && newPhone.trim().length >= 7 && newPassword.length >= 6) {
                         scope.launch {
                             busyId = "create"
                             message = null
+                            val createdName = newUsername.trim()
+                            val createdRole = newRole
                             runCatching { repository.adminCreateStaff("", newUsername, newPhone, newPassword, newRole) }
                                 .onSuccess {
-                                    message = "تم إنشاء الحساب. يمكنك الآن منحه الصلاحيات."
+                                    message = "تم إنشاء حساب ${if (createdRole == "lawyer") "محامٍ" else "مساعد"} «$createdName». يسجّل الدخول باسم المستخدم أو رقم الجوال مع كلمة المرور التي أدخلتها."
                                     newUsername = ""; newPhone = ""; newPassword = ""; newRole = "assistant"
                                     showCreate = false
                                 }
@@ -3718,7 +3730,7 @@ private fun AdminSettingsScreen(
         if (uri != null && DriveVault.connect(context, uri)) {
             driveLinked = true
             scope.launch(Dispatchers.IO) { driveFiles = DriveVault.list(context) }
-            onMessage("تم تفعيل مجلد Al-Khiwani في Google Drive.")
+            onMessage("تم ربط Google Drive وإنشاء مجلد Al-Khiwani للمزامنة والنسخ الاحتياطي.")
         } else if (uri != null) {
             onMessage("تعذر ربط المجلد، اختر مجلدًا داخل Google Drive.")
         }
@@ -3739,7 +3751,7 @@ private fun AdminSettingsScreen(
                     Text("المزامنة مفعّلة مع مجلد Al-Khiwani داخل Google Drive.", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Start)
                 } else {
                     Text("لم يتم تفعيل مجلد Google Drive بعد.", color = Color(0xFFC9CED6), fontSize = 10.sp, textAlign = TextAlign.Start)
-                    SecondaryButton("تفعيل مجلد Al-Khiwani في Google Drive", modifier = Modifier.fillMaxWidth()) {
+                    SecondaryButton("ربط حساب Google Drive الخاص بمدير النظام", modifier = Modifier.fillMaxWidth()) {
                         pickDriveFolder.launch(null)
                     }
                 }
@@ -4788,6 +4800,9 @@ private object DriveVault {
             .putString(KEY_NAME, uri.lastPathSegment?.substringAfterLast(':')?.substringAfterLast('/').orEmpty())
             .remove(KEY_TARGET)
             .apply()
+        // Create the "Al-Khiwani" folder right away so backups and every
+        // synced file land in one place.
+        targetUri(context)
         true
     }.getOrDefault(false)
 
