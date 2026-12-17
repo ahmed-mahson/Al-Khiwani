@@ -52,6 +52,28 @@ class SupabaseClient(context: Context) {
     private val loginPrefs =
         appContext.getSharedPreferences("alkhiwani_login_cache", Context.MODE_PRIVATE)
 
+    /** Identifier + password kept when "حفظ تسجيل الدخول" is enabled. */
+    private val savedLoginPrefs =
+        appContext.getSharedPreferences("alkhiwani_saved_login", Context.MODE_PRIVATE)
+
+    /** The last identifier/password saved by "حفظ تسجيل الدخول", if any. */
+    fun savedLogin(): Pair<String, String>? {
+        val identifier = savedLoginPrefs.getString("identifier", null) ?: return null
+        val password = savedLoginPrefs.getString("password", null) ?: return null
+        return identifier to password
+    }
+
+    fun saveLogin(identifier: String, password: String) {
+        savedLoginPrefs.edit()
+            .putString("identifier", identifier)
+            .putString("password", password)
+            .apply()
+    }
+
+    fun clearSavedLogin() {
+        savedLoginPrefs.edit().clear().apply()
+    }
+
     @Volatile
     private var loginCache: MutableMap<String, String> = HashMap()
 

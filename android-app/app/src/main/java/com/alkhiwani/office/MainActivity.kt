@@ -277,7 +277,9 @@ private fun NajjarLawRoot() {
             } else {
                 AccountGate(
                     repository = repository,
+                    client = client,
                     session = session!!,
+                    onAuthenticated = { session = it },
                     onSignOut = {
                         scope.launch {
                             client.signOut()
@@ -381,10 +383,12 @@ private fun SplashScreen() {
 @Composable
 private fun AuthScreen(client: SupabaseClient, onAuthenticated: (SupabaseSession) -> Unit) {
     val context = LocalContext.current
-    var identifier by remember { mutableStateOf("") }
+    // "حفظ تسجيل الدخول": the form comes back filled so the user only taps دخول.
+    val savedLogin = remember { client.savedLogin() }
+    var identifier by remember { mutableStateOf(savedLogin?.first.orEmpty()) }
     var username by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf(savedLogin?.second.orEmpty()) }
     var isSignUp by remember { mutableStateOf(false) }
     var rememberLogin by remember { mutableStateOf(true) }
     var loading by remember { mutableStateOf(false) }
@@ -481,6 +485,8 @@ private fun AuthScreen(client: SupabaseClient, onAuthenticated: (SupabaseSession
                                 notice = "تم إنشاء الحساب. حسابك الآن بانتظار اعتماد مدير النظام، وبعدها يمكنك تسجيل الدخول برقم الجوال أو اسم المستخدم."
                             } else {
                                 val newSession = client.signIn(identifier.trim(), password)
+                                if (rememberLogin) client.saveLogin(identifier.trim(), password)
+                                else client.clearSavedLogin()
                                 if (!rememberLogin) client.clearSavedSession(keepInMemory = true)
                                 onAuthenticated(newSession)
                             }
@@ -548,7 +554,9 @@ private enum class AccountState { Loading, Approved, Pending, Rejected, Failed }
 @Composable
 private fun AccountGate(
     repository: LawRepository,
+    client: SupabaseClient,
     session: SupabaseSession,
+    onAuthenticated: (SupabaseSession) -> Unit,
     onSignOut: () -> Unit
 ) {
     // Paint instantly from the persisted portal, then verify with the server.
@@ -559,12 +567,10 @@ private fun AccountGate(
         )
     }
     var profile by remember(session.userId) { mutableStateOf(repository.cachedPortal?.profile) }
-    var error by remember(session.userId) { mutableStateOf<String?>(null) }
     var reloadKey by remember(session.userId) { mutableStateOf(0) }
 
     LaunchedEffect(session.userId, reloadKey) {
         if (state != AccountState.Approved) state = AccountState.Loading
-        error = null
         runCatching { repository.loadProfile() }
             .onSuccess {
                 profile = it
@@ -583,7 +589,6 @@ private fun AccountGate(
                     profile = cached
                     state = AccountState.Approved
                 } else {
-                    error = friendlyError(it)
                     state = AccountState.Failed
                 }
             }
@@ -609,14 +614,7 @@ private fun AccountGate(
             accent = Danger,
             onSignOut = onSignOut
         )
-        AccountState.Failed -> AccountStatusScreen(
-            title = "تعذر التحقق من الحساب",
-            message = error ?: "تعذر الاتصال بالخادم. تحقق من اتصالك بالإنترنت ثم أعد المحاولة.",
-            symbol = "!",
-            accent = Color(0xFFC9CED6),
-            onSignOut = onSignOut,
-            onRetry = { reloadKey++ }
-        )
+        AccountState.Failed -> AuthScreen(client = client, onAuthenticated = onAuthenticated)
     }
 }
 
@@ -4137,7 +4135,7 @@ private fun friendlyError(error: Throwable): String {
             message.contains("SocketException", true) ||
             message.contains("timeout", true) ||
             message.contains("timed out", true) ->
-            "لا يوجد اتصال بالإنترنت. تُعرض آخر بيانات محفوظة على الجهاز، وستتزامن تلقائيًا عند عودة الاتصال."
+            "لا يوجد اتصال بالإنترنت."
         message.contains("already registered", true) -> "هذا الحساب مسجّل مسبقًا."
         message.contains("Password should be", true) -> "كلمة المرور ضعيفة (6 أحرف على الأقل)."
         message.contains("row-level security", true) -> "ليست لديك صلاحية لهذه العملية."
@@ -4792,14 +4790,18 @@ private object DriveVault {
     fun targetUri(context: Context): Uri? {
         val tree = treeUri(context) ?: return null
         val prefs = prefs(context)
+        if (!documentExists(context, tree)) {
+            // The linked Drive folder itself is gone: drop the dead link so it
+            // can be connected again from settings.
+            prefs.edit().remove(KEY_TREE).remove(KEY_NAME).remove(KEY_TARGET).apply()
+            return null
+        }
         val cached = prefs.getString(KEY_TARGET, null)?.takeIf { it.isNotBlank() }?.let(Uri::parse)
         if (cached != null) {
             // Reuse the cached folder only while it still exists in Drive;
             // if it was deleted or moved, drop the cache and resolve again.
             if (documentExists(context, cached)) return cached
             prefs.edit().remove(KEY_TARGET).apply()
-            // The linked folder itself is gone: the admin must re-link it.
-            if (cached == tree) return null
         }
         if (folderName(context).equals(TARGET_FOLDER, true)) {
             prefs.edit().putString(KEY_TARGET, tree.toString()).apply()
