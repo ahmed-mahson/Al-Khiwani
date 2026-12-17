@@ -184,8 +184,33 @@ private val AppTypography: Typography = with(Typography()) {
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        installCrashLogger(applicationContext)
         ensureNotificationChannel(this)
         setContent { NajjarLawRoot() }
+    }
+}
+
+/**
+ * Saves uncaught exceptions to a file so the next launch can show exactly
+ * what went wrong (no device log needed).
+ */
+private fun installCrashLogger(context: Context) {
+    val previous = Thread.getDefaultUncaughtExceptionHandler()
+    Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+        runCatching {
+            val report = StringBuilder(throwable.toString()).append('\n')
+            throwable.stackTrace.take(60).forEach { report.append("\tat ").append(it).append('\n') }
+            var cause = throwable.cause
+            var depth = 0
+            while (cause != null && depth < 3) {
+                report.append("Caused by: ").append(cause).append('\n')
+                cause.stackTrace.take(30).forEach { report.append("\tat ").append(it).append('\n') }
+                cause = cause.cause
+                depth++
+            }
+            File(context.filesDir, "last_crash.txt").writeText(report.toString())
+        }
+        previous?.uncaughtException(thread, throwable)
     }
 }
 
@@ -247,6 +272,13 @@ private fun NajjarLawRoot() {
     val repository = remember(session?.userId) { LawRepository(client, context) }
     val scope = rememberCoroutineScope()
     var showSplash by remember { mutableStateOf(true) }
+    var lastCrash by remember {
+        mutableStateOf(
+            runCatching {
+                File(context.filesDir, "last_crash.txt").takeIf { it.exists() }?.readText()
+            }.getOrNull()
+        )
+    }
     LaunchedEffect(Unit) {
         kotlinx.coroutines.delay(1800)
         showSplash = false
@@ -272,23 +304,67 @@ private fun NajjarLawRoot() {
         typography = AppTypography
     ) {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-            if (showSplash) {
-                SplashScreen()
-            } else if (session == null) {
-                AuthScreen(client = client, onAuthenticated = { session = it })
-            } else {
-                AccountGate(
-                    repository = repository,
-                    client = client,
-                    session = session!!,
-                    onAuthenticated = { session = it },
-                    onSignOut = {
-                        scope.launch {
-                            client.signOut()
-                            session = null
+            Box(Modifier.fillMaxSize()) {
+                if (showSplash) {
+                    SplashScreen()
+                } else if (session == null) {
+                    AuthScreen(client = client, onAuthenticated = { session = it })
+                } else {
+                    AccountGate(
+                        repository = repository,
+                        client = client,
+                        session = session!!,
+                        onAuthenticated = { session = it },
+                        onSignOut = {
+                            scope.launch {
+                                client.signOut()
+                                session = null
+                            }
                         }
+                    )
+                }
+                lastCrash?.let { report ->
+                    CrashReportCard(
+                        report,
+                        Modifier.align(Alignment.TopCenter)
+                    ) {
+                        lastCrash = null
+                        runCatching { File(context.filesDir, "last_crash.txt").delete() }
                     }
-                )
+                }
+            }
+        }
+    }
+}
+
+/** Shows the last crash report so it can be copied and sent to the developer. */
+@Composable
+private fun CrashReportCard(report: String, modifier: Modifier = Modifier, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    Card(
+        modifier = modifier.fillMaxWidth().padding(12.dp),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF1A1D22)),
+        shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(1.dp, Danger.copy(alpha = 0.5f))
+    ) {
+        Column(Modifier.fillMaxWidth().padding(12.dp)) {
+            Text(
+                "آخر خطأ في التطبيق — أرسله للمطور",
+                color = Danger, fontSize = 12.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Start
+            )
+            Text(
+                report.take(1500),
+                color = Cream, fontSize = 9.sp, lineHeight = 13.sp, textAlign = TextAlign.Start,
+                modifier = Modifier.fillMaxWidth().heightIn(max = 200.dp)
+                    .verticalScroll(rememberScrollState()).padding(vertical = 6.dp)
+            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = {
+                    val clip = context.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                    clip?.setPrimaryClip(android.content.ClipData.newPlainText("crash", report))
+                    onDismiss()
+                }) { Text("نسخ الخطأ", color = Silver, fontWeight = FontWeight.Bold, fontSize = 11.sp) }
+                TextButton(onClick = onDismiss) { Text("إغلاق", color = Muted, fontSize = 11.sp) }
             }
         }
     }
@@ -503,8 +579,10 @@ private fun AuthScreen(client: SupabaseClient, onAuthenticated: (SupabaseSession
                                     notice = "تم إنشاء الحساب. حسابك الآن بانتظار اعتماد مدير النظام، وبعدها يمكنك تسجيل الدخول برقم الجوال أو اسم المستخدم."
                                 } else {
                                     val newSession = client.signIn(identifier.trim(), password)
-                                    if (rememberLogin) client.saveLogin(identifier.trim(), password)
-                                    else client.clearSavedLogin()
+                                    runCatching {
+                                        if (rememberLogin) client.saveLogin(identifier.trim(), password)
+                                        else client.clearSavedLogin()
+                                    }
                                     if (!rememberLogin) client.clearSavedSession(keepInMemory = true)
                                     onAuthenticated(newSession)
                                 }
