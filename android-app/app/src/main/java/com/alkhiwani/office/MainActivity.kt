@@ -4792,7 +4792,15 @@ private object DriveVault {
     fun targetUri(context: Context): Uri? {
         val tree = treeUri(context) ?: return null
         val prefs = prefs(context)
-        prefs.getString(KEY_TARGET, null)?.takeIf { it.isNotBlank() }?.let { return Uri.parse(it) }
+        val cached = prefs.getString(KEY_TARGET, null)?.takeIf { it.isNotBlank() }?.let(Uri::parse)
+        if (cached != null) {
+            // Reuse the cached folder only while it still exists in Drive;
+            // if it was deleted or moved, drop the cache and resolve again.
+            if (documentExists(context, cached)) return cached
+            prefs.edit().remove(KEY_TARGET).apply()
+            // The linked folder itself is gone: the admin must re-link it.
+            if (cached == tree) return null
+        }
         if (folderName(context).equals(TARGET_FOLDER, true)) {
             prefs.edit().putString(KEY_TARGET, tree.toString()).apply()
             return tree
@@ -4829,6 +4837,15 @@ private object DriveVault {
         target?.let { prefs.edit().putString(KEY_TARGET, it.toString()).apply() }
         return target
     }
+
+    /** True when a cached Drive document still exists and is reachable. */
+    private fun documentExists(context: Context, uri: Uri): Boolean = runCatching {
+        context.contentResolver.query(
+            uri,
+            arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID),
+            null, null, null
+        )?.use { it.count > 0 } ?: false
+    }.getOrDefault(false)
 
     fun folderName(context: Context): String =
         prefs(context).getString(KEY_NAME, "").orEmpty()
