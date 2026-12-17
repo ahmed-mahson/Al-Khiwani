@@ -2,6 +2,8 @@ package com.alkhiwani.office
 
 import android.content.Context
 import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.graphics.Bitmap
@@ -380,6 +382,14 @@ private fun SplashScreen() {
     }
 }
 
+/** True when the device currently has a network with internet access. */
+private fun isOnline(context: Context): Boolean {
+    val manager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return true
+    val network = manager.activeNetwork ?: return false
+    val capabilities = manager.getNetworkCapabilities(network) ?: return false
+    return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+}
+
 @Composable
 private fun AuthScreen(client: SupabaseClient, onAuthenticated: (SupabaseSession) -> Unit) {
     val context = LocalContext.current
@@ -475,28 +485,34 @@ private fun AuthScreen(client: SupabaseClient, onAuthenticated: (SupabaseSession
             Spacer(Modifier.height(18.dp))
             Button(
                 onClick = {
-                    scope.launch {
-                        loading = true
-                        error = null
+                    // Check the connection first; never clear what was typed.
+                    if (!isOnline(context)) {
+                        error = "لا يوجد اتصال بالإنترنت"
                         notice = null
-                        try {
-                            if (isSignUp) {
-                                client.register(username, phone, password)
-                                identifier = phone.trim()
-                                password = ""
-                                isSignUp = false
-                                notice = "تم إنشاء الحساب. حسابك الآن بانتظار اعتماد مدير النظام، وبعدها يمكنك تسجيل الدخول برقم الجوال أو اسم المستخدم."
-                            } else {
-                                val newSession = client.signIn(identifier.trim(), password)
-                                if (rememberLogin) client.saveLogin(identifier.trim(), password)
-                                else client.clearSavedLogin()
-                                if (!rememberLogin) client.clearSavedSession(keepInMemory = true)
-                                onAuthenticated(newSession)
+                    } else {
+                        scope.launch {
+                            loading = true
+                            error = null
+                            notice = null
+                            try {
+                                if (isSignUp) {
+                                    client.register(username, phone, password)
+                                    identifier = phone.trim()
+                                    password = ""
+                                    isSignUp = false
+                                    notice = "تم إنشاء الحساب. حسابك الآن بانتظار اعتماد مدير النظام، وبعدها يمكنك تسجيل الدخول برقم الجوال أو اسم المستخدم."
+                                } else {
+                                    val newSession = client.signIn(identifier.trim(), password)
+                                    if (rememberLogin) client.saveLogin(identifier.trim(), password)
+                                    else client.clearSavedLogin()
+                                    if (!rememberLogin) client.clearSavedSession(keepInMemory = true)
+                                    onAuthenticated(newSession)
+                                }
+                            } catch (e: Exception) {
+                                error = friendlyError(e)
+                            } finally {
+                                loading = false
                             }
-                        } catch (e: Exception) {
-                            error = friendlyError(e)
-                        } finally {
-                            loading = false
                         }
                     }
                 },

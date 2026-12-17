@@ -1,6 +1,9 @@
 package com.alkhiwani.office.data
 
 import android.content.Context
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -9,7 +12,12 @@ import org.json.JSONTokener
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.KeyStore
 import java.util.UUID
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
 
 object SupabaseConfig {
     const val URL = "https://zdwacgfyjqmlfgettzrv.supabase.co"
@@ -59,14 +67,18 @@ class SupabaseClient(context: Context) {
     /** The last identifier/password saved by "حفظ تسجيل الدخول", if any. */
     fun savedLogin(): Pair<String, String>? {
         val identifier = savedLoginPrefs.getString("identifier", null) ?: return null
-        val password = savedLoginPrefs.getString("password", null) ?: return null
+        val stored = savedLoginPrefs.getString("password", null) ?: return null
+        val password = SecureStore.decrypt(stored) ?: return null
         return identifier to password
     }
 
     fun saveLogin(identifier: String, password: String) {
+        // The password is never stored in clear text: AES/GCM with a key that
+        // lives in the Android Keystore.
+        val encrypted = SecureStore.encrypt(password) ?: return
         savedLoginPrefs.edit()
             .putString("identifier", identifier)
-            .putString("password", password)
+            .putString("password", encrypted)
             .apply()
     }
 
@@ -532,4 +544,42 @@ class SupabaseClient(context: Context) {
             connection.disconnect()
         }
     }
+}
+
+/** Encrypts small secrets with an AES/GCM key held by the Android Keystore. */
+private object SecureStore {
+    private const val KEY_ALIAS = "alkhiwani_saved_login"
+    private const val TRANSFORMATION = "AES/GCM/NoPadding"
+
+    private fun key(): SecretKey {
+        val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        (store.getEntry(KEY_ALIAS, null) as? KeyStore.SecretKeyEntry)?.let { return it.secretKey }
+        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+        generator.init(
+            KeyGenParameterSpec.Builder(KEY_ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .build()
+        )
+        return generator.generateKey()
+    }
+
+    fun encrypt(plain: String): String? = runCatching {
+        val cipher = Cipher.getInstance(TRANSFORMATION)
+        cipher.init(Cipher.ENCRYPT_MODE, key())
+        val iv = Base64.encodeToString(cipher.iv, Base64.NO_WRAP)
+        val body = Base64.encodeToString(cipher.doFinal(plain.toByteArray(Charsets.UTF_8)), Base64.NO_WRAP)
+        "$iv:$body"
+    }.getOrNull()
+
+    fun decrypt(stored: String): String? = runCatching {
+        val parts = stored.split(':', limit = 2)
+        if (parts.size != 2) return@runCatching null
+        val cipher = Cipher.getInstance(TRANSFORMATION)
+        cipher.init(
+            Cipher.DECRYPT_MODE, key(),
+            GCMParameterSpec(128, Base64.decode(parts[0], Base64.NO_WRAP))
+        )
+        String(cipher.doFinal(Base64.decode(parts[1], Base64.NO_WRAP)), Charsets.UTF_8)
+    }.getOrNull()
 }
