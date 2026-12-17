@@ -460,7 +460,9 @@ class SupabaseClient(context: Context) {
             setRequestProperty("Authorization", "Bearer $bearer")
             setRequestProperty("Accept", "application/json")
             setRequestProperty("Content-Type", contentType)
-            setRequestProperty("Content-Length", bytes.size.toString())
+            // Stream the body straight to the socket: no second full copy of
+            // the file in memory, which makes large uploads much faster.
+            setFixedLengthStreamingMode(bytes.size)
             extraHeaders.forEach { (key, value) -> setRequestProperty(key, value) }
             doOutput = true
         }

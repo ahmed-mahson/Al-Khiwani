@@ -246,7 +246,7 @@ private fun NajjarLawRoot() {
     val scope = rememberCoroutineScope()
     var showSplash by remember { mutableStateOf(true) }
     LaunchedEffect(Unit) {
-        kotlinx.coroutines.delay(1800)
+        kotlinx.coroutines.delay(1400)
         showSplash = false
     }
     val notificationsPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
@@ -575,8 +575,16 @@ private fun AccountGate(
                 }
             }
             .onFailure {
-                error = it.message
-                state = AccountState.Failed
+                // No internet: keep working from the cached account instead of
+                // blocking the whole app behind the error screen.
+                val cached = profile ?: repository.cachedPortal?.profile
+                if (cached?.status == "approved") {
+                    profile = cached
+                    state = AccountState.Approved
+                } else {
+                    error = friendlyError(it)
+                    state = AccountState.Failed
+                }
             }
     }
 
@@ -1135,7 +1143,7 @@ private fun HomeScreen(
         }
 
         SectionTitle("أقرب جلسة", "عرض الأجندة") { onOpenSub("agenda") }
-        if (nextHearing == null) EmptyState("لا توجد جلسات مجدولة بعد.") else NextHearingCard(nextHearing) { onOpenSub("agenda") }
+        if (nextHearing == null) EmptyState("لا توجد جلسات مجدولة بعد.") else NextHearingCard(nextHearing, case = data.cases.firstOrNull { it.id == nextHearing.caseId }) { onOpenSub("agenda") }
 
         SectionTitle(if (isAdmin) "أحدث القضايا" else "قضاياي", "عرض الكل") { onNavigate(Tab.Cases) }
         if (cases.isEmpty()) {
@@ -1571,7 +1579,7 @@ private fun ClientRow(client: Profile, onClick: () -> Unit) {
 }
 
 @Composable
-private fun NextHearingCard(hearing: HearingRecord, onClick: () -> Unit) {
+private fun NextHearingCard(hearing: HearingRecord, case: CaseRecord? = null, onClick: () -> Unit) {
     val (day, month, time) = splitDate(hearing.scheduledAt)
     Card(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
@@ -1588,8 +1596,16 @@ private fun NextHearingCard(hearing: HearingRecord, onClick: () -> Unit) {
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.Start) {
-                Text(hearing.caseTitle ?: hearing.purpose ?: "جلسة", color = Color(0xFF1B1D21), fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Start)
-                Text("${hearing.courtroom ?: "—"} · $time", color = Color(0xFF5B616B), fontSize = 10.sp, textAlign = TextAlign.Start)
+                Text(hearing.caseTitle ?: case?.title ?: hearing.purpose ?: "جلسة", color = Color(0xFF1B1D21), fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Start)
+                val caseLine = listOfNotNull(
+                    case?.caseNumber?.takeIf { it.isNotBlank() }?.let { "القضية: $it" },
+                    case?.court?.takeIf { it.isNotBlank() }?.let { "المحكمة: $it" }
+                ).joinToString(" · ")
+                if (caseLine.isNotBlank()) Text(caseLine, color = Color(0xFF5B616B), fontSize = 10.sp, textAlign = TextAlign.Start)
+                Text("القاعة: ${hearing.courtroom ?: "—"} · $time", color = Color(0xFF5B616B), fontSize = 10.sp, textAlign = TextAlign.Start)
+                if (!hearing.judge.isNullOrBlank()) Text("القاضي: ${hearing.judge}", color = Color(0xFF1B1D21), fontSize = 10.sp, textAlign = TextAlign.Start)
+                if (!hearing.outcome.isNullOrBlank()) Text("القرار: ${hearing.outcome}", color = Color(0xFF1B1D21), fontSize = 10.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Start)
+                if (!hearing.nextSteps.isNullOrBlank()) Text("التالي: ${hearing.nextSteps}", color = Color(0xFF5B616B), fontSize = 10.sp, textAlign = TextAlign.Start)
             }
         }
     }
@@ -2163,7 +2179,7 @@ private fun DocumentsScreen(
                                     targetClientId = if (isAdmin) clientId.ifBlank { data.clients.firstOrNull()?.id } else null,
                                     direction = if (isAdmin) direction else "to_admin",
                                     file = picked,
-                                    onProgress = { uploadProgress = it }
+                                    onProgress = { uploadProgress = (it * 100).toInt() / 100f }
                                 )
                             }.onSuccess {
                                 onMessage("تم حفظ المستند بنجاح.")
@@ -2408,7 +2424,7 @@ private fun AgendaScreen(
             EmptyState("لا توجد مواعيد في هذا اليوم. اختر يومًا آخر من الأجندة.")
         } else {
             selectedHearings.forEach { hearing ->
-                AgendaEventCard(hearing, isAdmin) { if (isAdmin) decisionFor = hearing }
+                AgendaEventCard(hearing, isAdmin, case = data.cases.firstOrNull { c -> c.id == hearing.caseId }) { if (isAdmin) decisionFor = hearing }
             }
         }
 
@@ -2417,7 +2433,7 @@ private fun AgendaScreen(
             EmptyState("لا توجد جلسات مسجلة في هذا الشهر.")
         } else {
             monthHearings.sortedBy { it.scheduledAt }.forEach { hearing ->
-                AgendaEventCard(hearing, isAdmin) { if (isAdmin) decisionFor = hearing }
+                AgendaEventCard(hearing, isAdmin, case = data.cases.firstOrNull { c -> c.id == hearing.caseId }) { if (isAdmin) decisionFor = hearing }
             }
         }
     }
@@ -2438,7 +2454,7 @@ private fun AgendaScreen(
 }
 
 @Composable
-private fun AgendaEventCard(hearing: HearingRecord, isAdmin: Boolean, onClick: () -> Unit) {
+private fun AgendaEventCard(hearing: HearingRecord, isAdmin: Boolean, case: CaseRecord? = null, onClick: () -> Unit) {
     val (day, month, time) = splitDate(hearing.scheduledAt)
     val tag = agendaTag(hearing.scheduledAt)
     Card(
@@ -2456,9 +2472,16 @@ private fun AgendaEventCard(hearing: HearingRecord, isAdmin: Boolean, onClick: (
             }
             Spacer(Modifier.width(11.dp))
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.Start) {
-                Text(hearing.caseTitle ?: hearing.purpose ?: "جلسة", color = Cream, fontSize = 13.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Start)
-                Text("${hearing.courtroom ?: "—"} · $time · ${statusLabel(hearing.status)}", color = Muted, fontSize = 10.sp, textAlign = TextAlign.Start)
+                Text(hearing.caseTitle ?: case?.title ?: hearing.purpose ?: "جلسة", color = Cream, fontSize = 13.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Start)
+                val caseLine = listOfNotNull(
+                    case?.caseNumber?.takeIf { it.isNotBlank() }?.let { "القضية: $it" },
+                    case?.court?.takeIf { it.isNotBlank() }?.let { "المحكمة: $it" }
+                ).joinToString(" · ")
+                if (caseLine.isNotBlank()) Text(caseLine, color = Muted, fontSize = 10.sp, textAlign = TextAlign.Start)
+                Text("القاعة: ${hearing.courtroom ?: "—"} · $time · ${statusLabel(hearing.status)}", color = Muted, fontSize = 10.sp, textAlign = TextAlign.Start)
+                if (!hearing.judge.isNullOrBlank()) Text("القاضي: ${hearing.judge}", color = Color(0xFFD9DCE1), fontSize = 10.sp, textAlign = TextAlign.Start)
                 if (!hearing.outcome.isNullOrBlank()) Text("القرار: ${hearing.outcome}", color = Mint, fontSize = 10.sp, textAlign = TextAlign.Start)
+                if (!hearing.nextSteps.isNullOrBlank()) Text("التالي: ${hearing.nextSteps}", color = Color(0xFFAAB0B9), fontSize = 10.sp, textAlign = TextAlign.Start)
             }
             if (tag.isNotBlank()) {
                 Text(
@@ -4096,6 +4119,16 @@ private fun friendlyError(error: Throwable): String {
         message.contains("INVOICE_NOT_FOUND") -> "الفاتورة غير موجودة."
         message.contains("INVALID_AMOUNT") -> "المبلغ غير صالح."
         message.contains("Invalid login credentials", true) -> "رقم الجوال/اسم المستخدم أو كلمة المرور غير صحيحة."
+        message.contains("Unable to resolve host", true) ||
+            message.contains("UnknownHost", true) ||
+            message.contains("No address associated", true) ||
+            message.contains("Failed to connect", true) ||
+            message.contains("ConnectException", true) ||
+            message.contains("Network is unreachable", true) ||
+            message.contains("SocketException", true) ||
+            message.contains("timeout", true) ||
+            message.contains("timed out", true) ->
+            "لا يوجد اتصال بالإنترنت. تُعرض آخر بيانات محفوظة على الجهاز، وستتزامن تلقائيًا عند عودة الاتصال."
         message.contains("already registered", true) -> "هذا الحساب مسجّل مسبقًا."
         message.contains("Password should be", true) -> "كلمة المرور ضعيفة (6 أحرف على الأقل)."
         message.contains("row-level security", true) -> "ليست لديك صلاحية لهذه العملية."

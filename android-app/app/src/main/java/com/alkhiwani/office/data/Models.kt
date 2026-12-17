@@ -1,5 +1,8 @@
 package com.alkhiwani.office.data
 
+import androidx.compose.runtime.Immutable
+
+@Immutable
 data class Profile(
     val id: String = "",
     val fullName: String,
@@ -16,6 +19,7 @@ data class Profile(
     val permissions: Map<String, Boolean> = emptyMap()
 )
 
+@Immutable
 data class CaseRecord(
     val id: String,
     val caseNumber: String,
@@ -34,6 +38,7 @@ data class CaseRecord(
     val defendant: String? = null
 )
 
+@Immutable
 data class HearingRecord(
     val id: String,
     val caseId: String?,
@@ -47,6 +52,7 @@ data class HearingRecord(
     val nextSteps: String? = null
 )
 
+@Immutable
 data class DocumentRecord(
     val id: String,
     val title: String,
@@ -64,6 +70,7 @@ data class DocumentRecord(
     val uploadedBy: String? = null
 )
 
+@Immutable
 data class InvoiceRecord(
     val id: String,
     val invoiceNumber: String,
@@ -79,6 +86,7 @@ data class InvoiceRecord(
     val caseId: String? = null
 )
 
+@Immutable
 data class ConsultationRecord(
     val id: String,
     val clientId: String,
@@ -97,6 +105,7 @@ data class ConsultationRecord(
     val repliedAt: String? = null
 )
 
+@Immutable
 data class NotificationRecord(
     val id: String,
     val title: String,
@@ -106,6 +115,7 @@ data class NotificationRecord(
     val createdAt: String
 )
 
+@Immutable
 data class ArchiveRecord(
     val id: String,
     val entityType: String,
@@ -115,6 +125,7 @@ data class ArchiveRecord(
     val restoredAt: String? = null
 )
 
+@Immutable
 data class PaymentResult(
     val paid: Double,
     val remaining: Double,
@@ -130,6 +141,7 @@ data class PickedFile(
     val size: Long
 )
 
+@Immutable
 data class PortalData(
     val profile: Profile?,
     val cases: List<CaseRecord>,

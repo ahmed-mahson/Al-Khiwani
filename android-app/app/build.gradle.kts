@@ -18,10 +18,10 @@ android {
 
     buildTypes {
         release {
-            // R8 shrinks and optimizes the code, and resource shrinking drops
-            // unused drawables/strings: smaller APK, faster start-up.
+            // Optimized, shrunk and installable (signed with the local key).
             isMinifyEnabled = true
             isShrinkResources = true
+            signingConfig = signingConfigs.getByName("debug")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -48,6 +48,12 @@ android {
 
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
+    }
+
+    lint {
+        // Lint's release check needs artifacts that are not in local-repo,
+        // and this project builds offline.
+        checkReleaseBuilds = false
     }
 }
 
