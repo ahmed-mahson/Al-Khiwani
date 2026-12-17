@@ -121,6 +121,13 @@ class LawRepository(private val client: SupabaseClient, context: Context? = null
         result
     }
 
+    /** Stores the signed-in profile on its own so the next offline launch keeps the identity. */
+    fun cacheProfile(profile: Profile) {
+        val prefs = cachePrefs ?: return
+        val userId = uid ?: return
+        prefs.edit().putString("u_${userId}_profile", profileToJson(profile).toString()).apply()
+    }
+
     private fun saveCachedPortal(
         clientsJson: JSONArray,
         casesJson: JSONArray,
@@ -132,7 +139,11 @@ class LawRepository(private val client: SupabaseClient, context: Context? = null
     ) {
         val prefs = cachePrefs ?: return
         val userId = uid ?: return
-        val profileJson = lastProfileJson ?: return
+        // Serialize the profile when the raw JSON was not fetched in this run
+        // (e.g. it was reused from AccountGate), so the cache is never skipped.
+        val profileJson = lastProfileJson
+            ?: cachedPortal?.profile?.let { profileToJson(it).toString() }
+            ?: return
         prefs.edit()
             .putString("u_${userId}_profile", profileJson)
             .putString("u_${userId}_clients", clientsJson.toString())
@@ -664,6 +675,21 @@ class LawRepository(private val client: SupabaseClient, context: Context? = null
         val asciiExtension = extension.replace(Regex("[^A-Za-z0-9]"), "").take(8)
         return if (asciiExtension.isBlank()) asciiBase else "$asciiBase.$asciiExtension"
     }
+
+    private fun profileToJson(profile: Profile): JSONObject = JSONObject()
+        .put("id", profile.id)
+        .put("full_name", profile.fullName)
+        .put("username", profile.username)
+        .put("phone", profile.phone)
+        .put("email", profile.email)
+        .put("role", profile.role)
+        .put("status", profile.status)
+        .put("national_id", profile.nationalId)
+        .put("address", profile.address)
+        .put("client_code", profile.clientCode)
+        .put("notes", profile.notes)
+        .put("created_at", profile.createdAt)
+        .put("permissions", JSONObject(profile.permissions))
 
     private fun parseProfile(json: JSONObject) = Profile(
         id = json.optString("id"),

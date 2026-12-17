@@ -246,7 +246,7 @@ private fun NajjarLawRoot() {
     val scope = rememberCoroutineScope()
     var showSplash by remember { mutableStateOf(true) }
     LaunchedEffect(Unit) {
-        kotlinx.coroutines.delay(1400)
+        kotlinx.coroutines.delay(1800)
         showSplash = false
     }
     val notificationsPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
@@ -568,6 +568,7 @@ private fun AccountGate(
         runCatching { repository.loadProfile() }
             .onSuccess {
                 profile = it
+                it?.let { loaded -> repository.cacheProfile(loaded) }
                 state = when (it?.status) {
                     "approved" -> AccountState.Approved
                     "rejected" -> AccountState.Rejected
@@ -706,7 +707,11 @@ private fun NajjarLawApp(
     val scope = rememberCoroutineScope()
     var selected by remember { mutableStateOf(Tab.Home) }
     val cachedPortal = remember { repository.cachedPortal }
-    var data by remember { mutableStateOf(cachedPortal ?: PortalData.Empty) }
+    // Even without a cached portal, keep the signed-in identity so the app
+    // never opens as an anonymous "user" after the network drops.
+    var data by remember {
+        mutableStateOf(cachedPortal ?: PortalData.Empty.copy(profile = initialProfile))
+    }
     var loading by remember { mutableStateOf(cachedPortal == null) }
     var error by remember { mutableStateOf<String?>(null) }
     var notice by remember { mutableStateOf<String?>(null) }
@@ -3752,8 +3757,12 @@ private fun AdminSettingsScreen(
     val pickDriveFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null && DriveVault.connect(context, uri)) {
             driveLinked = true
-            scope.launch(Dispatchers.IO) { driveFiles = DriveVault.list(context) }
-            onMessage("تم ربط Google Drive وإنشاء مجلد Al-Khiwani للمزامنة والنسخ الاحتياطي.")
+            // Sync every file and the backup automatically right after linking.
+            scope.launch(Dispatchers.IO) {
+                driveFiles = DriveVault.list(context)
+                runCatching { DriveVault.autoSync(context, repository, data) }
+            }
+            onMessage("تم ربط Google Drive وبدأت المزامنة التلقائية لمجلد Al-Khiwani.")
         } else if (uri != null) {
             onMessage("تعذر ربط المجلد، اختر مجلدًا داخل Google Drive.")
         }
@@ -4356,7 +4365,13 @@ private fun buildStatementPdf(
         } else {
             nameById[clientId] ?: "موكل"
         }
-        pdf.clientSection(name, list)
+        // Oldest invoice first (1, 2, 3 ...): the source list is newest-first.
+        val ordered = if (list.all { it.invoiceNumber.trim().toIntOrNull() != null }) {
+            list.sortedBy { it.invoiceNumber.trim().toInt() }
+        } else {
+            list.reversed()
+        }
+        pdf.clientSection(name, ordered)
     }
 
     val total = invoices.sumOf { it.total }

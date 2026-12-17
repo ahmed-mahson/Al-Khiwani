@@ -386,8 +386,11 @@ class SupabaseClient(context: Context) {
                 persist(parseSession(JSONObject(response)))
                 true
             } catch (e: Exception) {
-                // Only drop the session if nobody else refreshed it meanwhile.
-                if (session?.refreshToken == current.refreshToken) clearSession()
+                // A network failure must never sign the user out: keep the
+                // session and retry later. Only an explicit server rejection
+                // of the refresh token drops it.
+                val rejected = e is SupabaseException && e.statusCode in listOf(400, 401)
+                if (rejected && session?.refreshToken == current.refreshToken) clearSession()
                 false
             }
         }
