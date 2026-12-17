@@ -74,6 +74,20 @@ class SupabaseClient(context: Context) {
         savedLoginPrefs.edit().clear().apply()
     }
 
+    /**
+     * Identifier (username or phone) of the last cached account, used to
+     * prefill the login screen when no credentials were saved explicitly.
+     */
+    fun lastKnownIdentifier(): String? {
+        val prefs = appContext.getSharedPreferences("alkhiwani_portal_cache", Context.MODE_PRIVATE)
+        val profiles = prefs.all.entries
+            .filter { it.key.startsWith("u_") && it.key.endsWith("_profile") }
+            .mapNotNull { it.value as? String }
+        if (profiles.size != 1) return null
+        val obj = runCatching { JSONObject(profiles.first()) }.getOrNull() ?: return null
+        return obj.optString("username").ifBlank { obj.optString("phone") }.ifBlank { null }
+    }
+
     @Volatile
     private var loginCache: MutableMap<String, String> = HashMap()
 

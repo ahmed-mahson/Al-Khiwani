@@ -385,7 +385,10 @@ private fun AuthScreen(client: SupabaseClient, onAuthenticated: (SupabaseSession
     val context = LocalContext.current
     // "حفظ تسجيل الدخول": the form comes back filled so the user only taps دخول.
     val savedLogin = remember { client.savedLogin() }
-    var identifier by remember { mutableStateOf(savedLogin?.first.orEmpty()) }
+    val rememberedIdentifier = remember {
+        savedLogin?.first ?: client.lastKnownIdentifier().orEmpty()
+    }
+    var identifier by remember { mutableStateOf(rememberedIdentifier) }
     var username by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
     var password by remember { mutableStateOf(savedLogin?.second.orEmpty()) }
@@ -3881,8 +3884,8 @@ private fun AdminSettingsScreen(
 
                 HorizontalDivider(color = Border)
 
-                Text("بيانات جيميل مدير النظام", color = Silver, fontSize = 12.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Start)
-                Text("تُستخدم لإرسال النسخ الاحتياطية إلى بريد المدير، وتُخزَّن في قاعدة البيانات بصلاحية مدير النظام فقط.", color = Muted, fontSize = 10.sp, lineHeight = 17.sp, textAlign = TextAlign.Start)
+                Text("بيانات بريد مدير النظام", color = Silver, fontSize = 12.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Start)
+                Text("تُستخدم لإرسال النسخة الاحتياطية إلى بريد المدير فقط، ولا تمنح التطبيق وصولاً إلى Google Drive — للمزامنة اربط حساب Drive مرة واحدة من الزر أعلاه. تُخزَّن في قاعدة البيانات بصلاحية مدير النظام فقط.", color = Muted, fontSize = 10.sp, lineHeight = 17.sp, textAlign = TextAlign.Start)
                 AppField(gEmail, { gEmail = it }, "عنوان Gmail", KeyboardType.Email)
                 AppField(
                     gPass, { gPass = it }, "كلمة مرور Gmail", KeyboardType.Password,
@@ -3898,7 +3901,12 @@ private fun AdminSettingsScreen(
                 PrimaryButton(if (!loaded) "..." else "حفظ بيانات Google") {
                     scope.launch {
                         runCatching { repository.saveSetting("google_drive", JSONObject().put("email", gEmail.trim()).put("app_password", gPass.trim())) }
-                            .onSuccess { onMessage("تم حفظ بيانات Google.") }
+                            .onSuccess {
+                                onMessage(
+                                    if (driveLinked) "تم حفظ بيانات Google."
+                                    else "تم حفظ بيانات البريد. لمزامنة الملفات مع Drive اربط حساب Drive مرة واحدة من الزر أعلاه."
+                                )
+                            }
                             .onFailure { onMessage(friendlyError(it)) }
                     }
                 }
